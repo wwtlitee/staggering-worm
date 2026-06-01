@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>魔性虫子 - AI手工耿</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #000;
+  overflow: hidden;
+  cursor: none;
+  font-family: 'Microsoft YaHei', sans-serif;
+}
+
+#warning-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.95);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+
+.warning-box {
+  background: #111;
+  border: 2px solid #ff0000;
+  border-radius: 16px;
+  padding: 40px;
+  max-width: 500px;
+  text-align: center;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { border-color: #ff0000; }
+  50% { border-color: #ff4444; }
+}
+
+.warning-icon {
+  font-size: 64px;
+  margin-bottom: 20px;
+}
+
+.warning-title {
+  color: #ff0000;
+  font-size: 28px;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+.warning-text {
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.6;
+  margin-bottom: 30px;
+}
+
+.warning-btn {
+  background: linear-gradient(135deg, #ff0000, #ff4444);
+  color: white;
+  border: none;
+  padding: 15px 40px;
+  font-size: 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.warning-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 20px rgba(255,0,0,0.5);
+}
+
+#game-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#ui-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.back-btn {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 10px 20px;
+  font-size: 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  pointer-events: all;
+  transition: all 0.3s;
+  z-index: 100;
+}
+
+.back-btn:hover {
+  background: rgba(255,255,255,0.2);
+  transform: translateX(-5px);
+}
+
+.speed-indicator {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: rgba(0,0,0,0.8);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  padding: 15px 20px;
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.speed-label {
+  color: #888;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.speed-value {
+  font-size: 24px;
+  font-weight: bold;
+  color: #00ff88;
+  transition: all 0.3s;
+}
+
+.speed-value.fast {
+  color: #ff0000;
+  text-shadow: 0 0 10px rgba(255,0,0,0.5);
+}
+
+.mode-indicator {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.8);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 20px;
+  padding: 10px 25px;
+  color: #fff;
+  font-size: 16px;
+  pointer-events: none;
+  z-index: 100;
+  transition: all 0.3s;
+}
+
+.mode-calm {
+  border-color: #00ff88;
+  color: #00ff88;
+}
+
+.mode-crazy {
+  border-color: #ff0000;
+  color: #ff0000;
+  animation: crazy-pulse 0.5s infinite;
+}
+
+@keyframes crazy-pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.1); }
+}
+
+.instructions {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255,255,255,0.5);
+  font-size: 14px;
+  pointer-events: none;
+  z-index: 100;
+  text-align: center;
+}
+
+.instructions.hidden {
+  opacity: 0;
+  transition: opacity 2s;
+}
+</style>
+</head>
+<body>
+
+<div id="warning-modal">
+  <div class="warning-box">
+    <div class="warning-icon">⚠️</div>
+    <div class="warning-title">癫痫警告</div>
+    <div class="warning-text">
+      本页面包含快速闪烁的视觉效果，可能引发光敏性癫痫。<br><br>
+      如果您或您的家人有癫痫病史，请勿继续。<br><br>
+      移动鼠标越快，视觉效果越强烈！
+    </div>
+    <button class="warning-btn" onclick="startGame()">我已了解，开始体验</button>
+  </div>
+</div>
+
+<canvas id="game-canvas"></canvas>
+
+<div id="ui-overlay">
+  <button class="back-btn" onclick="window.location.href='../index.html'">← 返回主页</button>
+  
+  <div class="speed-indicator">
+    <div class="speed-label">鼠标速度</div>
+    <div class="speed-value" id="speed-display">0</div>
+  </div>
+  
+  <div class="mode-indicator" id="mode-display">平静模式</div>
+  
+  <div class="instructions" id="instructions">
+    缓慢移动鼠标 → 虫子平静跟随<br>
+    快速移动鼠标 → 触发疯狂模式！
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight;
+
+let mouseX = width / 2;
+let mouseY = height / 2;
+let mouseSpeed = 0;
+let lastMouseX = mouseX;
+let lastMouseY = mouseY;
+let lastTime = Date.now();
+
+let gameStarted = false;
+let isCrazyMode = false;
+let crazyIntensity = 0;
+
+const SEGMENTS = 20;
+const SEGMENT_LENGTH = 15;
+const DAMPING = 0.85;
+const SPRING = 0.15;
+
+let worm = [];
+let particles = [];
+let screenFlashes = [];
+
+let audioCtx = null;
+let calmOsc = null;
+let noiseNode = null;
+let calmGain = null;
+let noiseGain = null;
+
+function initWorm() {
+  worm = [];
+  for (let i = 0; i < SEGMENTS; i++) {
+    worm.push({
+      x: mouseX - i * SEGMENT_LENGTH,
+      y: mouseY,
+      vx: 0,
+      vy: 0,
+      size: Math.max(8, 20 - i * 0.6)
+    });
+  }
+}
+
+function updateWorm() {
+  if (worm.length === 0) return;
+  
+  worm[0].x += (mouseX - worm[0].x) * SPRING;
+  worm[0].y += (mouseY - worm[0].y) * SPRING;
+  
+  for (let i = 1; i < worm.length; i++) {
+    const prev = worm[i - 1];
+    const curr = worm[i];
+    
+    const dx = prev.x - curr.x;
+    const dy = prev.y - curr.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    
+    if (dist > SEGMENT_LENGTH) {
+      const angle = Math.atan2(dy, dx);
+      curr.x = prev.x - Math.cos(angle) * SEGMENT_LENGTH;
+      curr.y = prev.y - Math.sin(angle) * SEGMENT_LENGTH;
+    }
+    
+    curr.vx += (prev.x - curr.x) * 0.1;
+    curr.vy += (prev.y - curr.y) * 0.1;
+    
+    curr.vx *= DAMPING;
+    curr.vy *= DAMPING;
+    
+    if (isCrazyMode) {
+      curr.vx += (Math.random() - 0.5) * crazyIntensity * 2;
+      curr.vy += (Math.random() - 0.5) * crazyIntensity * 2;
+    }
+    
+    curr.x += curr.vx;
+    curr.y += curr.vy;
+  }
+}
+
+function drawWorm() {
+  if (worm.length === 0) return;
+  
+  for (let i = 0; i < worm.length - 1; i++) {
+    const curr = worm[i];
+    const next = worm[i + 1];
+    
+    const gradient = ctx.createLinearGradient(curr.x, curr.y, next.x, next.y);
+    
+    if (isCrazyMode) {
+      const hue = (Date.now() * 0.5 + i * 20) % 360;
+      gradient.addColorStop(0, `hsla(${hue}, 100%, 50%, 0.9)`);
+      gradient.addColorStop(1, `hsla(${hue + 30}, 100%, 60%, 0.9)`);
+    } else {
+      const alpha = 0.8 - (i / worm.length) * 0.3;
+      gradient.addColorStop(0, `rgba(30, 30, 30, ${alpha})`);
+      gradient.addColorStop(1, `rgba(20, 20, 20, ${alpha})`);
+    }
+    
+    ctx.beginPath();
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = curr.size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.moveTo(curr.x, curr.y);
+    ctx.lineTo(next.x, next.y);
+    ctx.stroke();
+  }
+  
+  const head = worm[0];
+  ctx.beginPath();
+  ctx.fillStyle = isCrazyMode ? '#fff' : '#222';
+  ctx.arc(head.x, head.y, head.size / 2, 0, Math.PI * 2);
+  ctx.fill();
+  
+  const eyeOffset = head.size * 0.3;
+  const eyeSize = head.size * 0.2;
+  
+  ctx.beginPath();
+  ctx.fillStyle = isCrazyMode ? '#ff0000' : '#fff';
+  ctx.arc(head.x - eyeOffset, head.y - eyeOffset, eyeSize, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.beginPath();
+  ctx.arc(head.x + eyeOffset, head.y - eyeOffset, eyeSize, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function createParticle(x, y) {
+  const colors = ['#ff0000', '#ff4400', '#ff8800', '#ffff00', '#00ff00', '#00ffff', '#ff00ff'];
+  return {
+    x: x,
+    y: y,
+    vx: (Math.random() - 0.5) * 10,
+    vy: (Math.random() - 0.5) * 10,
+    size: Math.random() * 5 + 2,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    life: 1,
+    decay: Math.random() * 0.02 + 0.01
+  };
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+    p.size *= 0.98;
+    
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.beginPath();
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.life;
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+function createScreenFlash() {
+  return {
+    color: `hsl(${Math.random() * 360}, 100%, 50%)`,
+    life: 1,
+    decay: 0.05
+  };
+}
+
+function updateScreenFlashes() {
+  for (let i = screenFlashes.length - 1; i >= 0; i--) {
+    screenFlashes[i].life -= screenFlashes[i].decay;
+    if (screenFlashes[i].life <= 0) {
+      screenFlashes.splice(i, 1);
+    }
+  }
+}
+
+function drawScreenFlashes() {
+  screenFlashes.forEach(flash => {
+    ctx.fillStyle = flash.color;
+    ctx.globalAlpha = flash.life * 0.3;
+    ctx.fillRect(0, 0, width, height);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function initAudio() {
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  calmGain = audioCtx.createGain();
+  calmGain.gain.value = 0;
+  calmGain.connect(audioCtx.destination);
+  
+  calmOsc = audioCtx.createOscillator();
+  calmOsc.type = 'sine';
+  calmOsc.frequency.value = 200;
+  calmOsc.connect(calmGain);
+  calmOsc.start();
+  
+  const bufferSize = 4096;
+  noiseNode = audioCtx.createScriptProcessor(bufferSize, 1, 1);
+  noiseNode.onaudioprocess = function(e) {
+    const output = e.outputBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      output[i] = Math.random() * 2 - 1;
+    }
+  };
+  
+  noiseGain = audioCtx.createGain();
+  noiseGain.gain.value = 0;
+  noiseNode.connect(noiseGain);
+  noiseGain.connect(audioCtx.destination);
+}
+
+function updateAudio() {
+  if (!audioCtx) return;
+  
+  const speedRatio = Math.min(mouseSpeed / 50, 1);
+  
+  calmGain.gain.value = (1 - speedRatio) * 0.1;
+  calmOsc.frequency.value = 200 + speedRatio * 100;
+  
+  noiseGain.gain.value = speedRatio * 0.3;
+}
+
+function updateSpeed() {
+  const now = Date.now();
+  const dt = now - lastTime;
+  
+  if (dt > 0) {
+    const dx = mouseX - lastMouseX;
+    const dy = mouseY - lastMouseY;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    mouseSpeed = distance / dt * 16;
+  }
+  
+  lastMouseX = mouseX;
+  lastMouseY = mouseY;
+  lastTime = now;
+  
+  document.getElementById('speed-display').textContent = Math.round(mouseSpeed);
+  
+  const speedEl = document.getElementById('speed-display');
+  if (mouseSpeed > 30) {
+    speedEl.classList.add('fast');
+  } else {
+    speedEl.classList.remove('fast');
+  }
+  
+  if (mouseSpeed > 25 && !isCrazyMode) {
+    isCrazyMode = true;
+    document.getElementById('mode-display').textContent = '疯狂模式！';
+    document.getElementById('mode-display').className = 'mode-indicator mode-crazy';
+    document.getElementById('instructions').classList.add('hidden');
+  } else if (mouseSpeed < 15 && isCrazyMode) {
+    isCrazyMode = false;
+    document.getElementById('mode-display').textContent = '平静模式';
+    document.getElementById('mode-display').className = 'mode-indicator mode-calm';
+  }
+  
+  crazyIntensity = Math.min(mouseSpeed / 20, 3);
+}
+
+function spawnCrazyEffects() {
+  if (!isCrazyMode) return;
+  
+  if (Math.random() < crazyIntensity * 0.3) {
+    screenFlashes.push(createScreenFlash());
+  }
+  
+  if (worm.length > 0) {
+    const segment = worm[Math.floor(Math.random() * worm.length)];
+    for (let i = 0; i < crazyIntensity * 3; i++) {
+      particles.push(createParticle(segment.x, segment.y));
+    }
+  }
+  
+  if (Math.random() < 0.1) {
+    particles.push(createParticle(Math.random() * width, Math.random() * height));
+  }
+}
+
+function animate() {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+  ctx.fillRect(0, 0, width, height);
+  
+  updateSpeed();
+  updateWorm();
+  updateParticles();
+  updateScreenFlashes();
+  spawnCrazyEffects();
+  updateAudio();
+  
+  drawScreenFlashes();
+  drawParticles();
+  drawWorm();
+  
+  requestAnimationFrame(animate);
+}
+
+function startGame() {
+  document.getElementById('warning-modal').style.display = 'none';
+  gameStarted = true;
+  initWorm();
+  initAudio();
+  animate();
+}
+
+document.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+});
+
+document.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  mouseX = e.touches[0].clientX;
+  mouseY = e.touches[0].clientY;
+}, { passive: false });
+
+window.addEventListener('resize', () => {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+});
+
+canvas.addEventListener('click', () => {
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+});
+</script>
+
+</body>
+</html>
